@@ -32,3 +32,21 @@ class LatihanOut(LatihanIn):
     kategori: KategoriOut
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ---------- Saran kategori dengan AI (Tugas 4) ----------
+class SaranIn(BaseModel):
+    """Masukan untuk meminta saran kategori."""
+
+    judul: str = Field(min_length=3, max_length=120)
+    deskripsi: str | None = Field(default=None, max_length=1000)
+
+
+class SaranOut(BaseModel):
+    """Keluaran saran kategori; bentuknya sudah divalidasi di ai.py."""
+
+    kategori: str
+    keyakinan: float = Field(ge=0.0, le=1.0)
+    alasan: str
+    yakin: bool  # False bila keyakinan di bawah ambang
+    mode: str  # "tiruan" atau "sungguhan", ditampilkan agar UI jujur

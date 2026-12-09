@@ -11,9 +11,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .ai import AMBANG_YAKIN, MODE, GagalAI, saran_kategori
 from .database import get_db
 from .models import Kategori, Latihan
-from .schemas import KategoriOut, LatihanIn, LatihanOut
+from .schemas import (
+    KategoriOut,
+    LatihanIn,
+    LatihanOut,
+    SaranIn,
+    SaranOut,
+)
 
 app = FastAPI(title="API Atleticsz")
 
@@ -94,6 +101,35 @@ def ubah_latihan(id: int, data: LatihanIn, db: DB):
     db.commit()
     db.refresh(latihan)
     return latihan
+
+
+# ---------------- POST /saran-kategori (Tugas 4: AI) ----------------
+# Alamatnya sengaja TIDAK di bawah /latihan/... supaya tidak tertabrak
+# rute /latihan/{id} yang bertipe int.
+@app.post("/saran-kategori", response_model=SaranOut, tags=["AI"])
+async def saran_kategori_latihan(data: SaranIn, db: DB):
+    """Menyarankan kategori latihan memakai layanan AI.
+
+    Daftar kategori dibaca dari PostgreSQL dan dijadikan satu-satunya nilai
+    yang boleh dipilih model. Kunci API hanya dibaca di server dari .env.
+    """
+    daftar = [k.nama for k in db.scalars(select(Kategori).order_by(Kategori.nama)).all()]
+    if not daftar:
+        raise HTTPException(status_code=503, detail="Belum ada kategori di basis data")
+
+    try:
+        saran = await saran_kategori(data.judul, data.deskripsi or "", daftar)
+    except GagalAI as galat:
+        # Layanan hulu bermasalah atau keluarannya menyimpang -> 502
+        raise HTTPException(status_code=502, detail=str(galat))
+
+    return SaranOut(
+        kategori=saran.kategori,
+        keyakinan=saran.keyakinan,
+        alasan=saran.alasan,
+        yakin=saran.keyakinan >= AMBANG_YAKIN,
+        mode=MODE,
+    )
 
 
 # ---------------- DELETE /latihan/{id} ----------------
