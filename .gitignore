@@ -2,6 +2,10 @@ node_modules/
 dist/
 .DS_Store
 *.local
+.env
+.venv/
+__pycache__/
+*.pyc
 
 # keluaran grader saat dijalankan lokal
 hasil/
