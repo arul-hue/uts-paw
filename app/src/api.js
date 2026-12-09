@@ -62,3 +62,18 @@ export async function hapusLatihan(id) {
   const res = await fetch(`${ALAMAT_API}/latihan/${id}`, { method: "DELETE" });
   return baca(res);
 }
+
+// ---------------- AI: saran kategori (Tugas 4) ----------------
+/**
+ * Meminta saran kategori ke layanan AI di server.
+ * `signal` dipakai supaya tombol Batal bisa menghentikan permintaan.
+ */
+export async function saranKategori({ judul, deskripsi, signal }) {
+  const res = await fetch(`${ALAMAT_API}/saran-kategori`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ judul, deskripsi }),
+    signal,
+  });
+  return baca(res);
+}
