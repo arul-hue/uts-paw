@@ -1,40 +1,51 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { KoleksiContext } from "./koleksiContext.js";
-import useLocalStorage from "../hooks/useLocalStorage.js";
+import {
+  ambilLatihan,
+  tambahLatihan as tambahKeApi,
+  hapusLatihan as hapusDiApi,
+} from "../api.js";
 
 export function KoleksiProvider({ children }) {
-  const [items, setItems] = useLocalStorage("uts-paw-koleksi", null);
-  const [loading, setLoading] = useState(items === null);
+  // Data sekarang berasal dari API (PostgreSQL), bukan localStorage.
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // memuat daftar latihan saat aplikasi pertama dibuka
   useEffect(() => {
-    if (items !== null) return;
+    let batal = false; // mencegah setState setelah komponen dilepas
     async function muat() {
       try {
-        // Data JSON diambil jika localStorage masih kosong dan loading menandakan proses dan error menyimpan pesan kegagalan
-        const res = await fetch(`${import.meta.env.BASE_URL}data/koleksi.json`);
-        if (!res.ok)
-          throw new Error(`Gagal memuat data (status ${res.status})`);
-        setItems(await res.json());
+        const data = await ambilLatihan();
+        if (!batal) setItems(data);
       } catch (err) {
-        setError(err.message);
+        if (!batal) setError(err.message);
       } finally {
-        setLoading(false);
+        if (!batal) setLoading(false);
       }
     }
     muat();
-  }, [items, setItems]);
+    return () => {
+      batal = true;
+    };
+  }, []);
 
-  // fungsi tambah dan hapus mengubah daftar yang otomatis tersimpan di localStorage
-  const tambah = (item) =>
-    setItems((lama) => [...(lama ?? []), { ...item, id: String(Date.now()) }]);
-  const hapus = (id) =>
-    setItems((lama) => lama.filter((item) => item.id !== id));
+  // tambah: kirim POST, lalu selipkan hasilnya ke daftar
+  const tambah = useCallback(async (item) => {
+    const baru = await tambahKeApi(item);
+    setItems((lama) => [baru, ...lama]);
+    return baru;
+  }, []);
+
+  // hapus: kirim DELETE, lalu buang dari daftar
+  const hapus = useCallback(async (id) => {
+    await hapusDiApi(id);
+    setItems((lama) => lama.filter((item) => item.id !== String(id)));
+  }, []);
 
   return (
-    <KoleksiContext.Provider
-      value={{ items: items ?? [], loading, error, tambah, hapus }}
-    >
+    <KoleksiContext.Provider value={{ items, loading, error, tambah, hapus }}>
       {children}
     </KoleksiContext.Provider>
   );

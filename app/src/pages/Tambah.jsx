@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import useKoleksi from "../hooks/useKoleksi.js";
+import { ambilKategori } from "../api.js";
 import "./Tambah.css";
 
 const AWAL = {
   judul: "",
-  kategori: "Kekuatan",
+  kategori_id: "",
   tanggal: "",
   durasi: "",
   kalori: "",
@@ -13,24 +14,55 @@ const AWAL = {
 
 export default function Tambah() {
   const { tambah } = useKoleksi();
-  const navigate = useNavigate(); // navigate memindahkan pengguna pas data data tersimpan
+  const navigate = useNavigate();
   const [form, setForm] = useState(AWAL);
+  const [kategori, setKategori] = useState([]);
   const [galat, setGalat] = useState("");
+  const [proses, setProses] = useState(false);
+
+  // kategori diambil dari tabel kategori di database, bukan ditulis di kode
+  useEffect(() => {
+    ambilKategori()
+      .then((data) => {
+        setKategori(data);
+        if (data.length > 0)
+          setForm((lama) => ({ ...lama, kategori_id: String(data[0].id) }));
+      })
+      .catch((err) => setGalat(err.message));
+  }, []);
 
   const ubah = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-  const simpan = (e) => {
+  const simpan = async (e) => {
     e.preventDefault();
     if (form.judul.trim().length < 3) {
       setGalat("Judul wajib diisi, minimal 3 karakter.");
       return;
     }
-    tambah({ ...form, judul: form.judul.trim() });
-    navigate("/koleksi");
+    if (!form.kategori_id) {
+      setGalat("Kategori wajib dipilih.");
+      return;
+    }
+
+    setGalat("");
+    setProses(true);
+    try {
+      await tambah({
+        judul: form.judul.trim(),
+        kategori_id: Number(form.kategori_id),
+        tanggal: form.tanggal,
+        durasi: Number(form.durasi),
+        kalori: Number(form.kalori),
+      });
+      navigate("/koleksi");
+    } catch (err) {
+      setGalat(err.message);
+    } finally {
+      setProses(false);
+    }
   };
 
   return (
-    // setiap field tema memakai label dan input yang terhubung, dan nilai awal di AWAL
     <form className="formulir" onSubmit={simpan} noValidate>
       <h1>Tambah Latihan</h1>
       <label htmlFor="judul">Judul</label>
@@ -39,13 +71,15 @@ export default function Tambah() {
       <label htmlFor="kategori">Kategori</label>
       <select
         id="kategori"
-        name="kategori"
-        value={form.kategori}
+        name="kategori_id"
+        value={form.kategori_id}
         onChange={ubah}
       >
-        <option>Kekuatan</option>
-        <option>Kardio</option>
-        <option>Fleksibilitas</option>
+        {kategori.map((k) => (
+          <option key={k.id} value={k.id}>
+            {k.nama}
+          </option>
+        ))}
       </select>
       <label htmlFor="tanggal">Tanggal</label>
       <input
@@ -71,7 +105,9 @@ export default function Tambah() {
         value={form.kalori}
         onChange={ubah}
       />
-      <button type="submit">Simpan</button>
+      <button type="submit" disabled={proses}>
+        {proses ? "Menyimpan..." : "Simpan"}
+      </button>
     </form>
   );
 }

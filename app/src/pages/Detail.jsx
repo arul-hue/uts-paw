@@ -1,13 +1,14 @@
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import useKoleksi from "../hooks/useKoleksi.js";
 import PesanStatus from "../components/PesanStatus.jsx";
 import "./Detail.css";
 
-// semua hook dipanggil di awal komponen sebelum return bersyarat
 export default function Detail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { items, loading, hapus, error } = useKoleksi();
+  const [galatHapus, setGalatHapus] = useState("");
 
   if (loading || error) return <PesanStatus loading={loading} error={error} />;
 
@@ -22,11 +23,14 @@ export default function Detail() {
     );
   }
 
-  // kalau pengguna memilih OK pada confirm, item dihapus lalu diarahkan ke halaman Koleksi
-  const konfirmasiHapus = () => {
-    if (window.confirm(`Hapus "${item.judul}"?`)) {
-      hapus(item.id);
+  // hapus kini memanggil API, jadi perlu ditunggu dan bisa gagal
+  const konfirmasiHapus = async () => {
+    if (!window.confirm(`Hapus "${item.judul}"?`)) return;
+    try {
+      await hapus(item.id);
       navigate("/koleksi");
+    } catch (err) {
+      setGalatHapus(err.message);
     }
   };
 
@@ -43,6 +47,7 @@ export default function Detail() {
         <dt>Kalori Terbakar</dt>
         <dd>{item.kalori} kkal</dd>
       </dl>
+      {galatHapus && <p role="alert">{galatHapus}</p>}
       <div className="aksi">
         <button
           className="button-hapus"
